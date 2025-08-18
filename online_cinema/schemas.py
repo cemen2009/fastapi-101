@@ -1,10 +1,10 @@
 from decimal import Decimal
 
-from pydantic import BaseModel, field_validator, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
 
 
 # Films
-class FilmBase(BaseModel):
+class FilmBaseSchema(BaseModel):
     title: str = Field(..., min_length=1, max_length=255, description="Title of the film.")
     genre: str = Field(..., min_length=1, max_length=255, description="Genre of the film.")
     price: Decimal = Field(..., gt=0, description="Price of the film must be greater than 0.")
@@ -29,26 +29,43 @@ class FilmBase(BaseModel):
     #     return value
 
 
-class FilmCreate(FilmBase):
+class FilmCreateSchema(FilmBaseSchema):
     pass
 
 
-class FilmRead(FilmBase):
+class FilmUpdateSchema(FilmBaseSchema):
+    pass
+
+
+class FilmDetailResponseSchema(FilmBaseSchema):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class FilmListResponseSchema(BaseModel):
+    items: list[FilmDetailResponseSchema]
+    total_items: int | None
+    total_pages: int | None
+    next_page: HttpUrl | None
+    prev_page: HttpUrl | None
 
 
 # Users
-class UserBase(BaseModel):
+class UserBaseSchema(BaseModel):
     email: EmailStr = Field(..., description="Unique email of the user.")
 
 
-class UserCreate(UserBase):
+class UserCreateSchema(UserBaseSchema):
     password: str = Field(..., min_length=8, max_length=64, description="Password of the user should be >=8 and <=64.")
 
 
-class UserRead(UserBase):
+class UserDetailResponseSchema(UserBaseSchema):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class TokenSchema(BaseModel):
+    access_token: str
+    token_type: str
