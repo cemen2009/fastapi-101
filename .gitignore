@@ -10,7 +10,7 @@ wheels/
 .venv
 
 
-# IDE
+# PyCharm
 .idea/
 
 # Database

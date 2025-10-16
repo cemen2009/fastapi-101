@@ -1,6 +1,16 @@
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    HttpUrl,
+    field_validator,
+    ValidationInfo
+)
+
+from models import UserRoleEnum
 
 
 # Films
@@ -56,16 +66,34 @@ class UserBaseSchema(BaseModel):
     email: EmailStr = Field(..., description="Unique email of the user.")
 
 
-class UserCreateSchema(UserBaseSchema):
+class UserLoginSchema(UserBaseSchema):
     password: str = Field(..., min_length=8, max_length=64, description="Password of the user should be >=8 and <=64.")
+
+    @field_validator("email")
+    def normalize_email(cls, v: str) -> str:
+        return v.strip().lower()
+
+
+class UserCreateSchema(UserLoginSchema):
+    confirm_password: str = Field(..., min_length=8, max_length=64, description="Password of the user should be >=8 and <=64.")
+    role: UserRoleEnum = UserRoleEnum.USER
+
+    @field_validator("confirm_password")
+    def password_match(cls, v: str, info: ValidationInfo):
+        if v != info.data.get("password"):
+            raise ValueError("Passwords do not match.")
+        return v
 
 
 class UserDetailResponseSchema(UserBaseSchema):
     id: int
+    role: UserRoleEnum
+
 
     model_config = ConfigDict(from_attributes=True)
 
 
+# Auth
 class TokenSchema(BaseModel):
     access_token: str
     token_type: str

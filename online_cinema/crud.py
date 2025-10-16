@@ -1,7 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from psycopg2 import errorcodes # works only if backend in Postgres
 
 from models import Film, User
 from schemas import (
@@ -9,7 +8,7 @@ from schemas import (
     FilmUpdateSchema,
     UserCreateSchema
 )
-from security import hash_password
+from auth.security import hash_password
 
 
 # Movies
@@ -85,14 +84,34 @@ async def delete_film(db: AsyncSession, film_id: int) -> Film | None:
 
 # Users
 async def create_user(db: AsyncSession, user: UserCreateSchema) -> User:
+    """
+    Create a new user, collecting his email, password and role.
+
+    :param db: connection to the database
+    :param user: pydantic model of a new user
+    :return: ORM object of the new user
+    :raises IntegrityError: if user with given email already exists
+    """
     hashed = hash_password(user.password)
     db_user = User(
-        email=user.email,
-        hashed_password=hashed,
+        email=user.email,   # noqa
+        hashed_password=hashed, # save hashed password into db
+        role=user.role,
     )
     db.add(db_user)
 
-    await db.commit()
-    await db.refresh(db_user)
+    try:
+        await db.commit()
+        await db.refresh(db_user)
+    except IntegrityError:
+        await db.rollback()
+        # TODO: map to domain-specific exception (e.g. DuplicateEmailError)
+        raise
 
     return db_user
+
+
+async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
+    normalized_email = email.strip().lower()
+    result = await db.execute(select(User).where(User.email == normalized_email))
+    return result.scalar_one_or_none()

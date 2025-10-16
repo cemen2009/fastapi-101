@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
+from auth.dependencies import require_admin
 from crud import create_film, get_films, get_film, update_film, delete_film
 from online_cinema.models import Film
 from online_cinema.schemas import (
@@ -22,6 +23,7 @@ from online_cinema.schemas import (
     FilmListResponseSchema
 )
 from online_cinema.database import get_db
+
 
 
 router = APIRouter()
@@ -81,7 +83,11 @@ async def add_film(
 
 
 @router.put("/movies/{film_id}", response_model=FilmDetailResponseSchema)
-async def edit_film(film_id: Annotated[int, Path()], film: FilmUpdateSchema, db: AsyncSession = Depends(get_db)):
+async def edit_film(
+        film_id: Annotated[int, Path()],
+        film: FilmUpdateSchema,
+        db: AsyncSession = Depends(get_db)
+):
     try:
         updated_film = await update_film(db, film_id, film)
     except IntegrityError:
@@ -94,7 +100,11 @@ async def edit_film(film_id: Annotated[int, Path()], film: FilmUpdateSchema, db:
 
 
 @router.delete("/movies/{film_id}", response_model=FilmDetailResponseSchema)
-async def remove_film(film_id: Annotated[int, Path()], db: AsyncSession = Depends(get_db)):
+async def remove_film(
+        film_id: Annotated[int, Path()],
+        db: AsyncSession = Depends(get_db),
+        current_user = Depends(require_admin)
+):
     deleted_film = await delete_film(db, film_id)
 
     if deleted_film is None:
